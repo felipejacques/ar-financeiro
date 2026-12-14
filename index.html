@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AR Controle Financeiro</title>
+  <meta name="description" content="Controle financeiro da família">
+  <meta name="theme-color" content="#1f3a5f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="AR Finanças">
+  <style>
+    html, body { margin: 0; height: 100%; background: #f3f5f8; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1d2733; }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #f3f5f8; }
+    .tela { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #f3f5f8; }
+    .tela[hidden] { display: none; }
+    .tela img { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+    .tela h1 { font-size: 19px; margin: 0; color: #1f3a5f; }
+    .tela p { margin: 0; max-width: 420px; color: #475467; }
+    .giro { width: 28px; height: 28px; border: 3px solid #d0d7e2; border-top-color: #1f3a5f; border-radius: 50%; animation: g 0.9s linear infinite; }
+    @keyframes g { to { transform: rotate(360deg); } }
+    .botoes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    button { font: inherit; font-weight: 600; border-radius: 10px; padding: 12px 18px; min-height: 46px; cursor: pointer; border: 1px solid #cfd6e0; background: #fff; color: #1d2733; }
+    button.primario { background: #1f3a5f; border-color: #1f3a5f; color: #fff; }
+  </style>
+</head>
+<body>
+  <iframe id="app" title="AR Controle Financeiro" allow="clipboard-write"></iframe>
+
+  <div id="carregando" class="tela">
+    <img src="icons/icon-192.png" alt="">
+    <h1>AR Controle Financeiro</h1>
+    <div class="giro" role="status" aria-label="Carregando"></div>
+  </div>
+
+  <div id="ajuda" class="tela" hidden>
+    <img src="icons/icon-192.png" alt="">
+    <h1 id="ajudaTitulo">O app está demorando para abrir</h1>
+    <p id="ajudaTexto">Talvez seja preciso entrar na sua conta Google. Toque em <b>Entrar e abrir</b>: o login é feito pelo próprio Google e depois o app abre normalmente.</p>
+    <div class="botoes">
+      <button class="primario" id="btnAbrir">Entrar e abrir</button>
+      <button id="btnTentar">Tentar de novo</button>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+    // Endereço do app publicado no Google Apps Script (os dados ficam na planilha do Google Drive).
+    const URL_APP = 'https://script.google.com/macros/s/AKfycbzdnKr60q58l0cI9Zi7aS5UoEMuzQ-28q2EBoIJ039jKLRucusLmNRAaXctFE5QUDXEqg/exec';
+    const frame = document.getElementById('app');
+    const carregando = document.getElementById('carregando');
+    const ajuda = document.getElementById('ajuda');
+    let pronto = false, espera = null;
+
+    function abrir() {
+      pronto = false;
+      ajuda.hidden = true;
+      carregando.hidden = false;
+      if (!navigator.onLine) return semInternet();
+      frame.src = URL_APP;
+      clearTimeout(espera);
+      espera = setTimeout(() => { if (!pronto) mostrarAjuda(); }, 20000);
+    }
+    function mostrarAjuda() {
+      carregando.hidden = true;
+      document.getElementById('ajudaTitulo').textContent = 'O app está demorando para abrir';
+      document.getElementById('ajudaTexto').innerHTML = 'Talvez seja preciso entrar na sua conta Google. Toque em <b>Entrar e abrir</b>: o login é feito pelo próprio Google e depois o app abre normalmente.';
+      ajuda.hidden = false;
+    }
+    function semInternet() {
+      carregando.hidden = true;
+      document.getElementById('ajudaTitulo').textContent = 'Sem conexão com a internet';
+      document.getElementById('ajudaTexto').textContent = 'O app precisa de internet para abrir. Assim que a conexão voltar, toque em Tentar de novo.';
+      ajuda.hidden = false;
+    }
+
+    // O app avisa (postMessage) quando terminou de carregar os dados.
+    window.addEventListener('message', ev => {
+      const origemOk = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(ev.origin);
+      if (!origemOk || !ev.data || ev.data.app !== 'ar-financeiro') return;
+      pronto = true;
+      clearTimeout(espera);
+      carregando.hidden = true;
+      ajuda.hidden = true;
+    });
+
+    // "Entrar e abrir": abre o app direto (fora do quadro), onde o login do Google funciona sempre.
+    document.getElementById('btnAbrir').addEventListener('click', () => { location.href = URL_APP; });
+    document.getElementById('btnTentar').addEventListener('click', abrir);
+    window.addEventListener('online', () => { if (!pronto) abrir(); });
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    abrir();
+  </script>
+</body>
+</html>
